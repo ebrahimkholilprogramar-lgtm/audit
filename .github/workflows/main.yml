@@ -1,0 +1,45 @@
+name: Build Audit PC EXE
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  build-exe:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Build Windows EXE
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          if (Test-Path "requirements.txt") { pip install -r requirements.txt }
+          pip install pyinstaller
+
+          $entry = ""
+          foreach ($candidate in @("main.py", "audit.py", "app.py")) {
+            if (Test-Path $candidate) { $entry = $candidate; break }
+          }
+
+          if ($entry -eq "") {
+            Write-Host "No Python entry script found in audit repo, skipping EXE build."
+            exit 0
+          }
+
+          pyinstaller --noconfirm --onefile --windowed --name "HomeSafetyAudit" $entry
+
+      - name: Upload Windows EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: Audit-Windows-EXE
+          path: dist/*.exe
+          if-no-files-found: ignore
